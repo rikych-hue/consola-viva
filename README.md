@@ -67,3 +67,7 @@ Con DEMUCS, los programas se bajan a -60 dB, se capturan en 32 bits flotante con
 ## Créditos
 
 El sonido lo procesa **Equalizer APO** y la voz la separa **Demucs**. Son trabajo de otras personas. **Autores, licencias y un aviso sobre el modelo de Demucs en [CREDITOS.md](CREDITOS.md).**
+
+## Licencia
+
+Lo propio de este proyecto se comparte con licencia [MIT](LICENSE), de Rpower: puedes usarlo, cambiarlo y compartirlo conservando el aviso de autoría. Las piezas de otras personas conservan su propia licencia: ver [CREDITOS.md](CREDITOS.md).
