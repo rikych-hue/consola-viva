@@ -1,0 +1,4 @@
+demucs/entorno/
+demucs/muestra/
+__pycache__/
+fuente/*.exe
