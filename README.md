@@ -25,7 +25,7 @@ Pones una canción, bajas el control **VOZ** y tienes karaoke. Bajas **MÚSICA**
 
 ## Qué hace
 
-- **MONO** real (L + R), útil cuando una salida cancela la voz.
+- **ESTÉREO o MONO** con un botón. Empieza en estéreo; usa mono si tienes una sola bocina o si un cable cancela la voz.
 - **Ecualizador de 10 bandas** calculadas en conjunto: la curva pasa por donde marca cada control, sin crestas entre bandas.
 - **BASS BOOST** y reserva de nivel automática para no saturar.
 - **IA OPTIMIZER**: algoritmo que mide el balance de lo que suena y lo corrige poco a poco. No es una red neuronal ni graba audio.

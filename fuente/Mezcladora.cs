@@ -54,7 +54,7 @@ class Estado {
     public const double Min = -60;
     public double Izq = 0, Der = 0, Master = 0, Voz = 0, Musica = 0; public double[] Eq = new double[10];
     public bool Encendido = true, Mono = true, Bass = false, Ia = false; public double[] IaEq = new double[10]; public double IaGrave; public readonly bool Interna; bool Proteger { get { return Interna; } }
-    public Estado(bool interna) { Interna = interna; Mono = !interna; }
+    public Estado(bool interna) { Interna = interna; Mono = false; }
     static CultureInfo C = CultureInfo.InvariantCulture;
     public static string Carpeta { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MezcladoraMono"); } }
     string Ini { get { return Path.Combine(Carpeta, Interna ? "bocina-interna.ini" : "audifonos.ini"); } }
@@ -146,9 +146,9 @@ class Estado {
     public double Reserva() { double m = 0; foreach (double d in Curva(240)) m = Math.Max(m, d); if (m > 0.1) m += 1 + Margen; return Math.Max(m, (Proteger ? 3 : 0) + Margen); }
     public double Margen; // dB extra que se bajan solos si la salida llega al tope
 
-    // ForzarMono: cuando no se sabe si es bocina o audifonos (sin mono, en audifonos se cancela la voz).
+    // Mono o estereo lo elige la persona. ForzarMono: solo en modo seguro, cuando no se sabe que hay conectado.
     public string Texto(string dispositivos, bool forzarMono) {
-        bool mono = forzarMono || !Interna || Mono;
+        bool mono = (forzarMono && Interna) || Mono;
         var s = new StringBuilder();
         s.AppendLine("# Generado por Consola Viva. Se reescribe solo: haz los cambios desde la mezcladora.");
         s.AppendLine("Device: " + dispositivos);
@@ -355,10 +355,12 @@ class Consola : Form {
     }
     public void ElegirExterna() { con.Manual = true; }
     public void Vista(bool interna) { e = Estado.Leer(interna); if (!interna) { e.Bass = true; e.Ia = true; e.IaGrave = 3.5; e.IaEq = new double[] { 0, 0, 0, -1, -0.6, 0, 0.8, 1.2, 1.5, 1 }; } }
+    public void VistaEstereo() { e.Mono = false; }
     public void VistaDemucs() { PonDemucs(true); demucs.Situacion = "en vivo"; e.Voz = -20; e.Musica = 0; }
     void Aplicar() { sucio = false; try { Apo.Aplicar(e, !con.Confirmado); e.Guardar(); error = null; } catch (Exception x) { error = x.Message; proxAplicar = DateTime.Now.AddSeconds(2); sucio = true; } }
     DateTime proxAplicar = DateTime.MinValue;
-    bool EsMono { get { return !e.Interna || e.Mono || !con.Confirmado; } }
+    bool PuedeMono { get { return !e.Interna || con.Confirmado; } }
+    bool EsMono { get { return e.Mono || (e.Interna && !con.Confirmado); } }
     double Val(int i) { return i == 0 ? e.Izq : i == 1 ? e.Der : i == 12 ? e.Master : i == 13 ? e.Voz : i == 14 ? e.Musica : e.Eq[i - 2]; }
     void Pon(int i, double v) {
         bool eq = i >= 2 && i < 12; v = Estado.Lim(Math.Round(v * 2) / 2, eq ? -12 : -60, eq ? 12 : i > 12 ? 6 : 0);
@@ -382,7 +384,7 @@ class Consola : Form {
         }
         if (a.Button != MouseButtons.Left) return;
         if (EnBocina(p)) { if (a.Clicks == 2) { izq = !izq; GuardaLado(); } else { mueveBoc = true; agarreBoc = p.X - BX; } return; }
-        if (BOn.Contains(p)) e.Encendido = !e.Encendido; else if (BMono.Contains(p) && e.Interna) e.Mono = !e.Mono; else if (BBass.Contains(p) && !e.Interna) { e.Bass = !e.Bass; e.Margen = 0; }
+        if (BOn.Contains(p)) e.Encendido = !e.Encendido; else if (BMono.Contains(p) && PuedeMono) e.Mono = !e.Mono; else if (BBass.Contains(p) && !e.Interna) { e.Bass = !e.Bass; e.Margen = 0; }
         else if (BDem.Contains(p)) { AlternaDemucs(); return; }
         else if (BIa.Contains(p)) { e.Ia = !e.Ia; e.Margen = 0; e.IaEq = new double[10]; e.IaGrave = 0; }
         else if (BProt.Contains(p)) {
@@ -396,7 +398,7 @@ class Consola : Form {
         sucio = true;
     }
     void Mover(PointF p) { var r = Fad[arrastra]; Pon(arrastra, AVal(arrastra, (r.Bottom - 28 - (p.Y - agarre)) / (r.Height - 56))); }
-    protected override void OnMouseMove(MouseEventArgs a) { var p = Pt(a.Location); if (mueveBoc) { ArrastraBocina(p.X); Cursor = Cursors.SizeWE; return; } if (arrastra >= 0) Mover(p); Cursor = EnBocina(p) ? Cursors.SizeWE : Sobre(p) >= 0 || BProt.Contains(p) || BIa.Contains(p) || BDem.Contains(p) || BOn.Contains(p) || (BMono.Contains(p) && e.Interna) || (BBass.Contains(p) && !e.Interna) || BPlano.Contains(p) ? Cursors.Hand : Cursors.Default; }
+    protected override void OnMouseMove(MouseEventArgs a) { var p = Pt(a.Location); if (mueveBoc) { ArrastraBocina(p.X); Cursor = Cursors.SizeWE; return; } if (arrastra >= 0) Mover(p); Cursor = EnBocina(p) ? Cursors.SizeWE : Sobre(p) >= 0 || BProt.Contains(p) || BIa.Contains(p) || BDem.Contains(p) || BOn.Contains(p) || (BMono.Contains(p) && PuedeMono) || (BBass.Contains(p) && !e.Interna) || BPlano.Contains(p) ? Cursors.Hand : Cursors.Default; }
     protected override void OnMouseUp(MouseEventArgs a) { arrastra = -1; if (mueveBoc) { mueveBoc = false; GuardaLado(); Invalidate(); } }
     protected override void OnMouseWheel(MouseEventArgs a) { int i = Sobre(Pt(a.Location)); if (i >= 0) Pon(i, Val(i) + Math.Sign(a.Delta)); }
 
@@ -614,7 +616,7 @@ class Consola : Form {
     public void Dibuja(Graphics g) {
         var m = g.Transform.Elements; var f0 = Fondo(m[0]); var ant = g.Save(); g.ResetTransform(); g.DrawImage(f0, new Rectangle((int)Math.Round(m[4] + OX * m[0]), (int)Math.Round(m[5]), f0.Width, f0.Height)); g.Restore(ant); g.TranslateTransform(OX, 0);
         g.SmoothingMode = SmoothingMode.AntiAlias; g.InterpolationMode = InterpolationMode.HighQualityBilinear; g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
-        string est = error != null ? "ERROR: " + error : !con.Confirmado ? (e.Interna ? "Modo seguro. Toca BOCINA INTERNA para usar la externa" : "Externa en MONO, elegida a mano") : !e.Encendido ? (e.Interna ? "Mezcla apagada; la bocina sigue protegida" : "Mezcla apagada: solo queda el mono") : (e.Interna ? "Bocina interna, protegida, en " : "Externa o audífonos en ") + (EsMono ? "MONO" : "estéreo");
+        string est = error != null ? "ERROR: " + error : !con.Confirmado ? (e.Interna ? "Modo seguro. Toca BOCINA INTERNA para usar la externa" : "Externa en " + (EsMono ? "MONO" : "ESTÉREO") + ", elegida a mano") : !e.Encendido ? (e.Interna ? "Mezcla apagada; la bocina sigue protegida" : "Mezcla apagada, en " + (EsMono ? "MONO" : "ESTÉREO")) : (e.Interna ? "Bocina interna, protegida, en " : "Externa o audífonos en ") + (EsMono ? "MONO" : "ESTÉREO");
         using (var f = new Font("Arial", 14, FontStyle.Bold, GraphicsUnit.Pixel)) using (var b = new SolidBrush(error != null ? Color.FromArgb(190, 24, 20) : Gris)) g.DrawString(est, f, b, new RectangleF(400, 34, 420, 22));
         if (DateTime.Now > proxFormato) { proxFormato = DateTime.Now.AddSeconds(5); formato = Apo.Formato(); }
         if (formato != "") { var q = new RectangleF(828, 28, 132, 30); Llena(g, RectangleF.Inflate(q, 2.5f, 2.5f), 9, Color.FromArgb(96, 100, 110), Color.White, Color.FromArgb(120, 124, 132)); Llena(g, q, 6, Color.FromArgb(6, 20, 14), Color.FromArgb(12, 38, 27), Color.Black); Txt(g, formato, 14, FontStyle.Bold, Azul, q); }
@@ -628,7 +630,7 @@ class Consola : Form {
         for (int i = 0; i < 10; i++) { bool t = !e.Encendido || (e.Interna && Estado.Fc[i] <= 250); Txt(g, Nom[i], 14, FontStyle.Bold, t ? Gris : Silk, new RectangleF(Fad[2 + i].X, 266, 58, 20)); Fader(g, 2 + i, TpEq, t); }
         if (e.Interna) Txt(g, "Protegida: de 250 Hz para abajo no se refuerza", 12, FontStyle.Regular, Gris, new RectangleF(286, 524, 330, 18));
         Fader(g, 12, TpMaster, !e.Encendido); Vumetro(g, 1060, 190, 20, 366, med.L, "L"); Vumetro(g, 1092, 190, 20, 366, med.R, "R");
-        Boton(g, BMono, "MONO", EsMono ? "ENCENDIDO" : "APAGADO", EsMono);
+        Boton(g, BMono, EsMono ? "MONO" : "ESTÉREO", "ENCENDIDO", true);
         Boton(g, BBass, "BASS BOOST", e.Interna ? "APAGADO (solo externa)" : e.Bass ? "ENCENDIDO" : "APAGADO", e.Bass && !e.Interna);
         string sd = demucs.Situacion; Boton(g, BDem, "DEMUCS", conDemucs ? "ENCENDIDO" : demucs.Activo ? "CARGANDO..." : "APAGADO", conDemucs);
         if (sd != "") using (var f = new Font("Arial", 12, FontStyle.Bold, GraphicsUnit.Pixel)) using (var b = new SolidBrush(sd.StartsWith("error") ? Rojo : Azul)) g.DrawString("Demucs " + sd, f, b, new RectangleF(296, 227, 410, 17));
@@ -646,7 +648,7 @@ class Consola : Form {
         SetProcessDPIAware();
         if (a.Length == 1 && a[0] == "/aplicar") { try { Apo.Aplicar(Estado.Leer(true), true); return 0; } catch (Exception x) { Console.Error.WriteLine(x.Message); return 1; } }
         Application.EnableVisualStyles();
-        if (a.Length == 3 && a[0] == "/captura") { using (var c = new Consola(true)) using (var b = new Bitmap(W, H)) { c.Vista(a[2] == "interna"); if (a[2] == "demucs") c.VistaDemucs(); using (var g = Graphics.FromImage(b)) { g.Clear(c.BackColor); c.Dibuja(g); } b.Save(a[1]); } return 0; }
+        if (a.Length == 3 && a[0] == "/captura") { using (var c = new Consola(true)) using (var b = new Bitmap(W, H)) { c.Vista(a[2] == "interna"); if (a[2] == "demucs") c.VistaDemucs(); if (a[2] == "estereo") c.VistaEstereo(); using (var g = Graphics.FromImage(b)) { g.Clear(c.BackColor); c.Dibuja(g); } b.Save(a[1]); } return 0; }
         if (a.Length == 2 && a[0] == "/texto") { var t = Estado.Leer(false); t.Bass = true; File.WriteAllText(a[1], t.Texto(string.Join("; ", Apo.Salidas()), false)); return 0; }
         bool nuevo; PideDemucs = new EventWaitHandle(false, EventResetMode.AutoReset, "MezcladoraMono.Demucs");
         if (a.Length == 1 && a[0] == "/restaura") { // lo llama el motor si el panel se cerro de golpe; con el panel abierto, el se encarga
